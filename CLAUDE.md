@@ -3,6 +3,9 @@
 Takt workflow YAML と cc-wf-studio workflow.json の双方向コンバータ。
 **Phase 1 のゴール: 無改造の cc-wf-studio（`ccwf preview` / VSCode 拡張）を Takt ワークフローのビジュアルビューア/エディタとして使えるようにする。** cc-wf-studio のフォークはしない（フォークは Phase 2 で価値確認後に判断）。
 
+**Phase 1 は完了（2026-07-06）。実データ 5 件 + 実ブラウザ E2E で検証済み。**
+Phase 2（フォーク判断）は**見送り**が結論 — 判断材料と段階的な次の一手（Phase 2-lite）は `docs/phase2-assessment.md` を参照。
+
 ## 背景（2026-07-06 実現性調査の結論）
 
 - cc-wf-studio（breaking-brake/cc-wf-studio）は VSCode 拡張=AGPL / core・cli・mcp=MIT のモノレポ。正データは独自 workflow.json で、エクスポートは一方向（スラッシュコマンド/スキル生成）。Takt 管理に必要な双方向編集は存在しない → コンバータを外付けする本プロジェクトが Phase 1
