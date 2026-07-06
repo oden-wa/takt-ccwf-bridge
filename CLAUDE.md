@@ -11,17 +11,23 @@ Takt workflow YAML と cc-wf-studio workflow.json の双方向コンバータ。
 
 ## 最初に読むもの
 
-1. `docs/mapping.md` — マッピング設計（実装の正）。未確定論点 3 つと最大リスク（workflow.json の未知プロパティ許容性）が書いてある
+1. `docs/mapping.md` — マッピング設計（実装の正）。最大リスク（x-takt の保存時 strip）は**解消済み**。「キャンバス保存で失われるもの」の表がコンバータの制約一覧
 2. `src/takt-types.ts` — Takt 0.48 workflow YAML の型ドラフト（観測ベース。本体実装と要突き合わせ）
 3. `test/roundtrip.test.ts` — 受け入れ条件を it.todo で列挙済み
 
 ## 実装順（推奨）
 
-1. **スパイク（半分完了）**: `data["x-takt"]` の `ccwf validate` 通過は検証済み ✅。残りは `ccwf preview` 表示と**キャンバス保存時に strip されないか**の確認（mapping.md 参照）
-2. takt-loader（yaml Document API、コメント保持）
-3. to-ccwf → fixtures 全 7 件で validate 通過 → `ccwf preview` で目視
-4. to-takt（round-trip、正規化 deep-equal テスト）
-5. CLI 配線
+1. **スパイク（完了 ✅ 2026-07-06）**: validate 通過・`ccwf preview` 表示・キャンバス保存での x-takt 残存をすべて確認済み（`ccwf canvas` 実ブラウザ E2E）。保存で失われるもの（workflow id 再生成、node.name 再構築、edge の condition 以外、日本語名 NG）は mapping.md の表を参照。再現用 fixture: `fixtures/spike/x-takt-passthrough.json`
+2. **takt-loader（完了 ✅ 2026-07-06）**: `src/takt-loader.ts`。yaml Document API でコメント・キー順保持。takt 0.48 実スキーマと型突き合わせ済み（initial_step は optional、rules は condition XOR when + return あり）
+3. **to-ccwf（完了 ✅ 2026-07-06）**: `src/to-ccwf.ts`。全 step → prompt ノード＋x-takt に原文丸ごと、workflow レベルは start ノードの x-takt へ。rules → connection（condition のみ、self-loop はエッジ抑制＝SELF_CONNECTION 回避）、COMPLETE/ABORT/return → end ノード。fixtures 全 8 件（commented.yaml 含む）validate 通過・preview 目視済み。CLI `to-ccwf` 配線済み。**round-trip の正は x-takt であり connections は表示専用**（to-takt は connections を読まない設計）
+4. **to-takt（完了 ✅ 2026-07-06）**: `src/to-takt.ts`。`ccwfToTakt` は start ノードの
+   x-takt を workflow レベルへ展開し、start/end 以外のノードを出現順に steps として
+   並べる（connections / position / label 等は一切読まない）。`applyTaktWorkflow` は
+   元 Document へトップレベルキー単位・steps は index 単位で差分適用する patch 方式
+   （無変更なら doc.toString() が元ファイルとバイト同一）。fixtures 全 8 件で
+   taktToCcwf→ccwfToTakt が deep-equal、patch が byte-identical であることをテスト済み
+5. **CLI 配線（完了 ✅ 2026-07-06）**: `to-ccwf` / `to-takt <workflow.json> [-o out] [--base <yaml>]` /
+   `roundtrip <takt.yaml>` の全コマンド配線済み。全 8 fixture で `roundtrip` が OK（バイト同一判定）
 
 ## リソース
 

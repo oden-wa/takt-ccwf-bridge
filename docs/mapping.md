@@ -89,9 +89,28 @@ x-takt を置いてよいのは **node.data 内のみ**。以下は保存のた�
   2. roundtrip で意味的等価（正規化 YAML の deep-equal）
   3. コメントが保持される（default.yaml にはコメントは少ないが、テスト用にコメント入り fixture を追加すること）
 
+**完了 ✅ 2026-07-06**: `src/to-takt.ts` の `ccwfToTakt` / `applyTaktWorkflow` で実装済み。
+patch は「トップレベルキー単位、steps は配列 index 単位」で `doc.toJS()` と再構成結果を
+比較し、差分があるキー/index だけ `doc.setIn(path, doc.createNode(value))` する。全 8
+fixture（`npm run cli -- roundtrip <file>`）で無変更 patch が元ファイルとバイト同一。
+
+### yaml パッケージの罠（`doc.toString()` のデフォルト `lineWidth: 80`）
+
+`doc.toString()` はデフォルトで **未変更のプレーンスカラーも含めて** 80 桁で再折り返しする
+（`createNode` で新規生成したノードに限った話ではなく、stringify 全体のオプション）。
+`fixtures/takt/compound-eye.yaml` 等は 80 桁を超える 1 行の日本語/英語 description・rules
+condition を持つため、**patch を一切当てなくても** `parseDocument(src).toString()` が元
+ファイルと食い違う（実測で確認）。`stringifyTaktWorkflow`（`src/takt-loader.ts`）を
+`doc.toString({ lineWidth: 0 })`（折り返し無効化）に修正して解消した。patch 方式の
+byte-identical 判定を書くときはこのオプション込みの stringify 関数を必ず経由すること
+（生の `doc.toString()` を直接呼ぶと再現しない差分に悩まされる）。
+
 ## 出力ファイル形式（検証済み 2026-07-06）
 
-`ccwf validate` はトップレベルに `id` / `name` / `version` / `nodes` / `edges` を期待する。
+`ccwf validate` はトップレベルに `id` / `name` / `version` / `nodes` / `connections` を期待する
+（エッジのキー名は `edges` ではなく **`connections`**。各要素は `{id, from, to, fromPort, toPort, condition?}`。
+webview 内部の React Flow 表現だけが `edges` で、永続形式は `connections`）。
+workflow `name` はスキーマ上 `^[a-z0-9_-]+$`（小文字のみ・100 文字以内）。
 `fixtures/ccwf/*.json` の `{meta, workflow}` ラッパーは**公式サンプル集専用の形式**であり、
 コンバータの出力は**アンラップした workflow オブジェクト単体**とすること。
 
