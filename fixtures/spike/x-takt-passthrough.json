@@ -1,0 +1,48 @@
+{
+  "id": "workflow-spike-x-takt",
+  "name": "spike-x-takt",
+  "description": "Spike: x-takt passthrough via ccwf preview / canvas save",
+  "version": "1.0.0",
+  "nodes": [
+    {
+      "id": "start-1",
+      "type": "start",
+      "name": "Start",
+      "position": { "x": 0, "y": 0 },
+      "data": { "label": "Start" }
+    },
+    {
+      "id": "step-plan",
+      "type": "prompt",
+      "name": "plan",
+      "position": { "x": 300, "y": 0 },
+      "data": {
+        "label": "plan",
+        "prompt": "Plan the task following the takt step definition.",
+        "x-takt": {
+          "persona": "personas/planner.md",
+          "policy": ["policies/safety.md"],
+          "provider_options": { "model": "claude-sonnet-5", "effort": "high" },
+          "output_contracts": [{ "name": "plan", "schema": "contracts/plan.json" }],
+          "rules": [
+            { "condition": "plan approved", "next": "COMPLETE" },
+            { "condition": "needs rework", "next": "step-plan" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "end-1",
+      "type": "end",
+      "name": "End",
+      "position": { "x": 600, "y": 0 },
+      "data": { "label": "End" }
+    }
+  ],
+  "connections": [
+    { "id": "c1", "from": "start-1", "to": "step-plan", "fromPort": "output", "toPort": "input" },
+    { "id": "c2", "from": "step-plan", "to": "end-1", "fromPort": "output", "toPort": "input" }
+  ],
+  "createdAt": "2026-07-06T00:00:00.000Z",
+  "updatedAt": "2026-07-06T00:00:00.000Z"
+}

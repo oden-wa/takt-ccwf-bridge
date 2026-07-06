@@ -34,14 +34,38 @@ Phase 1 の設計ドキュメント。実装はこのマッピングを正とす
 
 - ✅ **検証済み（2026-07-06）**: `node.data["x-takt"]` に任意オブジェクトを入れても `ccwf validate` は通る
   （prompt ノードに persona/policy/provider_options を注入して確認）
-- ⚠️ 残確認: VSCode 拡張のキャンバスで**保存したときに** x-takt が strip されないか（zustand ストア → シリアライズ経路）。
-  strip される場合はサイドカーファイル（`<name>.takt-meta.json`）方式にフォールバック
+- ✅ **検証済み（2026-07-06）**: `ccwf preview` で x-takt 入り workflow.json が正常表示される
+  （実ブラウザで目視確認。`migrateWorkflow()` は現状 identity 関数、`ccwf render` の Mermaid 変換も正常）
+- ✅ **検証済み（2026-07-06）**: **キャンバス保存で `node.data["x-takt"]` は strip されない**。
+  `ccwf canvas` の実ブラウザ E2E（Save クリック → ファイル diff）でバイト同一の残存を確認。
+  webview（cc-wf-studio-webview 3.34.1）の保存シリアライザは `data: node.data` を丸ごと渡し、
+  CLI サーバ側も `JSON.stringify(save.workflow)` をそのまま書くため、サイドカー方式は不要
+
+### キャンバス保存で失われるもの（E2E + バンドル解析で確定、2026-07-06）
+
+保存シリアライザ（webview 内 `generateWorkflow`）はトップレベルを固定キーで**再構築**するため、
+x-takt を置いてよいのは **node.data 内のみ**。以下は保存のたびに変化・消失する:
+
+| 対象 | 挙動 | コンバータへの制約 |
+|---|---|---|
+| workflow `id` | `workflow-${Date.now()}` で毎回再生成 | round-trip は id に依存しない |
+| workflow `createdAt` / `updatedAt` | 保存時刻で上書き | 同上（比較時は無視する） |
+| workflow トップレベルの独自フィールド | 固定キー再構築のため**消える** | トップレベルに x-takt を置かない（start ノードの data に置く） |
+| node トップレベル `name` | `data.name \|\| node.id` で再構築 | **step 名は node.id と data.name の両方に置く**（E2E で 'plan' → 'step-plan' に化けるのを確認） |
+| node `style` | width/height のみ残存 | style に依存しない |
+| edge（connection）の `condition` 以外の data | load 時・save 時とも**落ちる** | edge に独自データを置かない。条件は `condition` フィールドのみ使用可 |
+
+保存時バリデーション（webview 側）: workflow 名・ノード名（`data.name`）は `^[a-zA-Z0-9_-]+$` かつ
+ノード名 50 文字以内。**日本語のワークフロー名/ステップ名は保存できない** → 変換時に ASCII slug 化し、
+原文は x-takt に保持する
 
 ## 未確定の設計論点（実装時に決める）
 
-1. **rules の表現**: 案 A = step ノードから直接 N 本の条件付きエッジ（edge label に condition）。
+1. **rules の表現**: 案 A = step ノードから直接 N 本の条件付きエッジ（connection の `condition` フィールドに条件文）。
    案 B = step ノードの後ろに `switch` ノードを自動挿入し、その分岐エッジにする。
-   ccwf のスキーマ上エッジに任意 label を持てるかで決まる。キャンバスでの見やすさは B、round-trip の単純さは A
+   → **2026-07-06 確定事実**: connection は `condition` フィールドを持て、キャンバス保存でも残存する
+   （`condition` **以外**の独自フィールドは保存で落ちる）。案 A は `condition` のみで表現できる範囲なら成立。
+   `requires_user_input` 等 condition に収まらない属性は step 側の x-takt（rules 原文）に持たせる
 2. **parallel の表現**: `group` ノードに展開すると見た目は良いが round-trip が複雑。
    Phase 1 は「単一ノード＋ x-takt に parallel 定義丸ごと」で開始し、表示改善は後回しで良い
 3. **step ノードの種別**: 全 step を `subAgent` ノードにするか `prompt` ノードにするか。
