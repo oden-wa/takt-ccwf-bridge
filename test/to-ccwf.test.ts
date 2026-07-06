@@ -100,6 +100,24 @@ describe('taktToCcwf', () => {
       expect(draftXTakt.call).toBe('default-draft');
       expect(draftXTakt.args).toEqual({ impl_instruction: 'implement-after-tests' });
     });
+
+    it('renders a human-readable digest into data.prompt for write_tests (rules + self-loop annotation)', async () => {
+      const { workflow } = await loadTaktWorkflow(join(FIXTURES_DIR, 'default.yaml'));
+      const ccwf = taktToCcwf(workflow);
+
+      const prompt = findStepNode(ccwf, 'write_tests').data.prompt;
+      expect(prompt).toContain('テスト作成が完了した → draft');
+      expect(prompt).toContain('自ループ');
+    });
+
+    it('renders workflow_call header and args into data.prompt for draft', async () => {
+      const { workflow } = await loadTaktWorkflow(join(FIXTURES_DIR, 'default.yaml'));
+      const ccwf = taktToCcwf(workflow);
+
+      const prompt = findStepNode(ccwf, 'draft').data.prompt;
+      expect(prompt).toContain('⤷ workflow_call: default-draft');
+      expect(prompt).toContain('args: impl_instruction=implement-after-tests');
+    });
   });
 
   describe('peer-review.yaml', () => {
@@ -127,6 +145,16 @@ describe('taktToCcwf', () => {
       // fix / escalate-fix はどちらも return: need_replan を持つので同じ end ノードに合流する
       const incoming = ccwf.connections.filter((c) => c.to === endReturnNode?.id);
       expect(incoming.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it('renders a parallel digest with a sub-step line per reviewer into data.prompt', async () => {
+      const { workflow } = await loadTaktWorkflow(join(FIXTURES_DIR, 'peer-review.yaml'));
+      const ccwf = taktToCcwf(workflow);
+
+      const prompt = findStepNode(ccwf, 'reviewers').data.prompt;
+      expect(prompt).toContain('⇉ parallel (7):');
+      expect(prompt).toContain('- arch-review');
+      expect(prompt).toContain('- ai-antipattern-review-2nd');
     });
   });
 
@@ -175,6 +203,28 @@ describe('taktToCcwf', () => {
       expect(ccwf.connections.find((c) => c.from === reviewersId && c.to === fixId)).toBeUndefined();
       // 期待される connection は start→reviewers, reviewers→end-complete, fix→end-complete の 3 本のみ
       expect(ccwf.connections).toHaveLength(3);
+    });
+
+    it('renders $param-ref objects inside policy/knowledge lists as JSON, not [object Object]', () => {
+      const workflow: TaktWorkflow = {
+        name: 'facet-list-param-ref-test',
+        initial_step: 's',
+        steps: [
+          {
+            name: 's',
+            policy: [{ $param: 'pol' }] as unknown as string[],
+            knowledge: ['architecture', { $param: 'k' }] as unknown as string[],
+            rules: [{ when: 'x', next: 'COMPLETE' }],
+          },
+        ],
+      };
+
+      const ccwf = taktToCcwf(workflow);
+      const prompt = findStepNode(ccwf, 's').data.prompt;
+
+      expect(prompt).not.toContain('[object Object]');
+      expect(prompt).toContain('{"$param":"pol"}');
+      expect(prompt).toContain('architecture, {"$param":"k"}');
     });
 
     it('does not synthesize an end node when a workflow has no terminal rule (COMPLETE/ABORT/return) — fixed as spec, no fallback', () => {

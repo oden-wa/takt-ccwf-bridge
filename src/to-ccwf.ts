@@ -20,7 +20,7 @@
  * ここで一元化し、to-ccwf のエッジ生成と to-takt の同期判定がズレないようにする。
  */
 import type { CcwfConnection, CcwfNode, CcwfWorkflow } from './ccwf-types.js';
-import type { TaktRule, TaktStep, TaktWorkflow } from './takt-types.js';
+import type { TaktParallelSubStep, TaktRule, TaktStep, TaktWorkflow } from './takt-types.js';
 
 /** `layoutFrom` で引き継ぐノード配置キャッシュ（機能 2）。 */
 export interface TaktToCcwfOptions {
@@ -127,22 +127,213 @@ function stepLabel(step: TaktStep): string {
   return step.name;
 }
 
+/** `data.prompt` の maxLength（`reference/cc-wf-studio/workflow-schema.json` の prompt ノード定義）。 */
+const PROMPT_MAX_LENGTH = 10000;
+
+/** `policy` / `knowledge` のような facet-ref-list-or-param 値をカンマ区切り文字列にする。 */
+function facetListToText(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (Array.isArray(value)) {
+    return value.map((v) => (typeof v === 'string' ? v : JSON.stringify(v))).join(', ');
+  }
+  if (typeof value === 'string') return value;
+  return JSON.stringify(value);
+}
+
+/** `instruction` のような facet-ref-or-param 値を 1 語のテキストにする。 */
+function facetRefToText(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value === 'string') return value;
+  return JSON.stringify(value);
+}
+
+/** `args` / `overrides` のようなプレーンオブジェクトを `k=v, k=v` 形式にする。 */
+function objectToKeyValueText(obj: Record<string, unknown> | undefined): string | undefined {
+  if (obj === undefined) return undefined;
+  const keys = Object.keys(obj);
+  if (keys.length === 0) return undefined;
+  return keys
+    .map((key) => {
+      const value = obj[key];
+      const text = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+        ? String(value)
+        : JSON.stringify(value);
+      return `${key}=${text}`;
+    })
+    .join(', ');
+}
+
+/** オブジェクトのキー名だけをカンマ区切りにする（値は出さない。`overrides` / `mcp_servers` 用）。 */
+function objectKeysToText(obj: Record<string, unknown> | undefined): string | undefined {
+  if (obj === undefined) return undefined;
+  const keys = Object.keys(obj);
+  if (keys.length === 0) return undefined;
+  return keys.join(', ');
+}
+
+/** `field: value` 形式のパーツを `|` で結合した 1 行を作る（値が無いパーツは省く）。 */
+function joinFields(parts: Array<string | undefined>): string | undefined {
+  const filtered = parts.filter((part): part is string => part !== undefined);
+  if (filtered.length === 0) return undefined;
+  return filtered.join(' | ');
+}
+
+/** parallel サブステップ 1 件の要約（call / name / persona の優先順で最初に見つかったもの）。 */
+function parallelSubStepDigest(sub: TaktParallelSubStep): string {
+  const call = (sub as { call?: unknown }).call;
+  if (typeof call === 'string') {
+    return `⤷ ${call}`;
+  }
+  if (typeof sub.name === 'string' && sub.name.length > 0) {
+    return sub.name;
+  }
+  if (typeof sub.persona === 'string') {
+    return sub.persona;
+  }
+  return '(no name)';
+}
+
+/** step ヘッダ部（役割・種別のサマリ）を組み立てる。 */
+function stepHeaderLines(step: TaktStep): string[] {
+  const lines: string[] = [];
+
+  if (typeof step.description === 'string' && step.description.length > 0) {
+    lines.push(step.description.split('\n')[0] ?? '');
+  }
+
+  if (step.kind === 'workflow_call') {
+    lines.push(`⤷ workflow_call: ${step.call ?? ''}`);
+    const args = objectToKeyValueText(step.args);
+    if (args !== undefined) lines.push(`args: ${args}`);
+    const overrides = objectKeysToText(step.overrides as Record<string, unknown> | undefined);
+    if (overrides !== undefined) lines.push(`overrides: ${overrides}`);
+    return lines;
+  }
+
+  if (Array.isArray(step.parallel)) {
+    lines.push(`⇉ parallel (${step.parallel.length}):`);
+    for (const sub of step.parallel) {
+      lines.push(`  - ${parallelSubStepDigest(sub)}`);
+    }
+    return lines;
+  }
+
+  const personaLine = joinFields([
+    step.persona !== undefined ? `persona: ${facetRefToText(step.persona)}` : undefined,
+    step.policy !== undefined ? `policy: ${facetListToText(step.policy)}` : undefined,
+  ]);
+  if (personaLine !== undefined) lines.push(personaLine);
+
+  if (step.knowledge !== undefined) {
+    lines.push(`knowledge: ${facetListToText(step.knowledge)}`);
+  }
+
+  const instructionLine = joinFields([
+    step.instruction !== undefined ? `instruction: ${facetRefToText(step.instruction)}` : undefined,
+    step.edit !== undefined ? `edit: ${step.edit}` : undefined,
+  ]);
+  if (instructionLine !== undefined) lines.push(instructionLine);
+
+  if (step.provider !== undefined) {
+    lines.push(`provider: ${typeof step.provider === 'string' ? step.provider : JSON.stringify(step.provider)}`);
+  }
+  if (step.required_permission_mode !== undefined) {
+    lines.push(`required_permission_mode: ${step.required_permission_mode}`);
+  }
+  const mcpServers = objectKeysToText(step.mcp_servers as Record<string, unknown> | undefined);
+  if (mcpServers !== undefined) {
+    lines.push(`mcp_servers: ${mcpServers}`);
+  }
+
+  return lines;
+}
+
+/** rule 1 件の注記（自ループ／要ユーザー入力／対話時のみ／appendix あり）。無ければ undefined。 */
+function ruleAnnotation(step: TaktStep, rule: TaktRule): string | undefined {
+  const notes: string[] = [];
+  // classifyRuleEdge は自己ループ（next === 自ステップ名）を 'none'（エッジ抑制）と判定するため、
+  // ここでは rule.next を直接見て「自ステップへ遷移する rule」かどうかを判定する。
+  if (rule.next !== undefined && rule.next === step.name) {
+    notes.push('自ループ');
+  }
+  if (rule.requires_user_input === true) {
+    notes.push('要ユーザー入力');
+  }
+  if (rule.interactive_only === true) {
+    notes.push('対話時のみ');
+  }
+  if (rule.appendix !== undefined) {
+    notes.push('appendix あり');
+  }
+  if (notes.length === 0) return undefined;
+  return `（${notes.join('、')}）`;
+}
+
+/** rule 1 件の遷移先テキスト（`classifyRuleEdge` と表示ロジックを共有）。 */
+function ruleTargetText(step: TaktStep, rule: TaktRule): string {
+  // 自己ループは classifyRuleEdge では 'none' 判定（エッジ抑制のため）だが、
+  // ダイジェスト上は「自ステップへ遷移する rule」として見せたいので next をそのまま使う。
+  if (rule.return !== undefined) {
+    return `return: ${rule.return}`;
+  }
+  if (rule.next !== undefined) {
+    return rule.next;
+  }
+  return '(遷移先なし)';
+}
+
+/** step の rules 部（`rules:` 見出し + 番号付き行）。rules が無ければ undefined。 */
+function stepRulesLines(step: TaktStep): string[] | undefined {
+  const rules = step.rules;
+  if (rules === undefined || rules.length === 0) return undefined;
+
+  const lines = ['rules:'];
+  rules.forEach((rule, index) => {
+    const condition = rule.condition ?? rule.when ?? '(無条件)';
+    const annotation = ruleAnnotation(step, rule);
+    const suffix = annotation !== undefined ? ` ${annotation}` : '';
+    lines.push(`  ${index + 1}. ${condition} → ${ruleTargetText(step, rule)}${suffix}`);
+  });
+  return lines;
+}
+
+/** step の output_contracts 部（`report: name (format), ...`）。無ければ undefined。 */
+function stepOutputContractsLine(step: TaktStep): string | undefined {
+  const report = step.output_contracts?.report;
+  if (report === undefined || report.length === 0) return undefined;
+  const entries = report
+    .map((entry) => `${entry.name} (${typeof entry.format === 'string' ? entry.format : JSON.stringify(entry.format)})`)
+    .join(', ');
+  return `report: ${entries}`;
+}
+
 /**
- * 表示専用の prompt 文字列を作る。round-trip の正にはしない（正は `data["x-takt"]`）。
- * instruction が参照キー文字列ならそのまま使い、無ければ persona キーか description の
- * 1 行目にフォールバックする。
+ * 人間可読な表示専用の prompt 文字列を作る。round-trip の正にはしない（正は `data["x-takt"]`）。
+ * ヘッダ部（persona/instruction/workflow_call/parallel 等のサマリ） → rules 部 → output_contracts 部
+ * の順に組み立てる。同一入力に対しては常に同一文字列を返す（決定的）。
+ * schema の maxLength（10000）を超える場合は末尾を `…` で切り詰める。
  */
 function stepPrompt(step: TaktStep): string {
-  if (typeof step.instruction === 'string') {
-    return step.instruction;
+  const blocks: string[] = [];
+
+  const headerLines = stepHeaderLines(step);
+  if (headerLines.length > 0) {
+    blocks.push(headerLines.join('\n'));
   }
-  if (typeof step.persona === 'string') {
-    return step.persona;
+
+  const rulesLines = stepRulesLines(step);
+  if (rulesLines !== undefined) {
+    blocks.push(rulesLines.join('\n'));
   }
-  if (typeof step.description === 'string') {
-    return step.description.split('\n')[0] ?? '';
+
+  const outputContractsLine = stepOutputContractsLine(step);
+  if (outputContractsLine !== undefined) {
+    blocks.push(outputContractsLine);
   }
-  return '';
+
+  const digest = blocks.join('\n\n');
+  if (digest.length <= PROMPT_MAX_LENGTH) return digest;
+  return `${digest.slice(0, PROMPT_MAX_LENGTH - 1)}…`;
 }
 
 /**
