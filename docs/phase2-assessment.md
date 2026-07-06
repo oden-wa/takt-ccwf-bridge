@@ -48,14 +48,32 @@ Phase 1 完了時点での「cc-wf-studio をフォークするか」の判断�
 2. **CLI canvas はそもそもエッジ自体を描画しない**（公式サンプルでも edge 数 0 — experimental な
    実装状態のため、そもそも「キャンバスで connection の条件を編集する」操作自体が現状できない）
 
-したがって、`ccwfToTakt({ syncConditions: true })` の**実際のトリガー**は「`ccwf canvas` でエッジを
-編集した結果」ではなく、次のいずれかに限られる:
+**VSCode 拡張（breaking-brake.cc-wf-studio 3.35.1）も実機検証済み（2026-07-06）**:
+
+- 拡張が同梱する webview バンドル（main2.js）は CLI 同梱のものと**バイト同一**。condition を落とすのは
+  webview 内 zustand ストアのロード処理（connections → edges 変換で `data` を作らない箇所が 5 箇所）であり、
+  拡張ホスト側の保存も `JSON.stringify(workflow)` をそのまま書くだけなので、**拡張でも condition は保存で全損する**
+  （実機で Load → Save → 全 13 connection の condition が null になることを確認）
+- ただし **CLI canvas と異なりエッジは正常に描画される**（表示品質は拡張の方が上。実機確認）
+- x-takt・ノード名は拡張保存でも無傷。拡張保存後の JSON から `to-takt --base` で**元 YAML へバイト同一復元**、
+  `--sync-conditions` も空 condition ガードにより安全な no-op（集約 warn 1 行のみ）を実機確認
+
+したがって、`ccwfToTakt({ syncConditions: true })` の**実際のトリガー**は次のいずれかに限られる:
 
 - workflow.json を直接手編集して connection.condition を変更するケース（CLI での検証・自動化向け）
-- 将来 edge 描画・condition 編集 UI が実装された cc-wf-studio の改修版
-- VSCode 拡張（AGPL）側のエディタ挙動（未検証。canvas と実装が異なる可能性がある）
+- 将来 webview のロード処理（connections → edges 変換での condition 欠落）が修正された cc-wf-studio
 
 このため機能 1 は「保存後の JSON にそのまま適用しても壊れない」という安全性（空 condition を
-同期対象から除外するガード。`docs/mapping.md` 参照）を最優先の設計要件とした。`ccwf canvas` を
-日常運用に使う限り、condition 同期は当面「安全な no-op」として振る舞う（実害はないが、実益も
-edge 描画・condition 編集 UI が使えるようになるまでは限定的）。
+同期対象から除外するガード。`docs/mapping.md` 参照）を最優先の設計要件とした。`ccwf canvas` /
+VSCode 拡張のどちらを日常運用に使う場合も、condition 同期は当面「安全な no-op」として振る舞う
+（実害はないが、実益も webview のロード欠落が upstream で修正されるまでは限定的）。
+
+### 運用の最終結論（2026-07-06、CLI + VSCode 拡張の両方を実機検証済み）
+
+- **ビューアとしての運用は成立**: 閲覧は `ccwf preview`（エッジ+条件表示あり）または VSCode 拡張
+  （エッジ描画あり）。レイアウト調整は拡張/canvas で保存し `--layout` で引き継げる
+- **「キャンバスで意味のある編集 → Takt へ反映」は現行バージョンでは不成立**: step 内容の編集 UI なし、
+  condition はロード欠落で保存全損、追加ノードは Takt へ写せない。編集は YAML 直編集が正
+- どの経路で保存しても **Takt YAML は壊れない**（x-takt 残存・バイト同一復元・sync ガード）
+- 状況を変える最小の一手は **upstream への修正提案**（webview の connections → edges 変換で
+  `data.condition` を保持する 1 行修正 + エッジ condition 編集 UI）。フォークは引き続き不要

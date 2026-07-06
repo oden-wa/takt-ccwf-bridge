@@ -9,9 +9,12 @@ Phase 2（フォーク判断）は**見送り**が結論 — 判断材料は `do
 **Phase 2-lite も実装済み（2026-07-06）**: `to-takt --sync-conditions`（connection の condition 編集を
 x-takt rules へ同期。空 condition ガード付き＝キャンバス保存後の JSON に掛けても安全な no-op）と
 `to-ccwf --layout <既存.json>`（position/style のレイアウトキャッシュ引き継ぎ）。
-**重要な確定事実（実 E2E）**: 現行 `ccwf canvas` は保存で connection の condition を全て落とし、
-エッジ描画もしない（experimental）。condition 同期の実トリガーは JSON 手編集 / 将来の改修版 /
-VSCode 拡張（未検証）に限られる。詳細は `docs/phase2-assessment.md` の但し書き参照。
+**重要な確定事実（実 E2E、CLI + VSCode 拡張 3.35.1 の両方で検証済み）**: キャンバス保存は
+connection の condition を全て落とす（webview 内ストアのロード欠落。拡張も同一バンドルで同挙動を
+実機確認）。エッジ描画は拡張では正常、CLI canvas では 0 本。「キャンバスで意味のある編集 → Takt
+反映」は現行バージョンでは不成立で、編集は YAML 直編集が正・キャンバスはビューア + レイアウト用途。
+condition 同期の実トリガーは JSON 手編集 / 将来の upstream 修正版に限られる。
+詳細は `docs/phase2-assessment.md` の「運用の最終結論」参照。
 
 ## 背景（2026-07-06 実現性調査の結論）
 
