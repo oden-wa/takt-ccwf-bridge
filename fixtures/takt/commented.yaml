@@ -1,0 +1,36 @@
+# takt-loader のコメント保持テスト用フィクスチャ。
+# default-mini.yaml を元にした縮小版（新規追加。実データではないため編集可）。
+name: commented # ワークフロー名
+description: Round-trip test workflow with comments in several positions.
+
+# ワークフロー全体設定ブロック
+workflow_config:
+  provider_options:
+    codex:
+      network_access: true # サンドボックス外ネットワークを許可
+
+max_steps: 30
+initial_step: plan # 最初の step
+
+# --- steps ここから ---
+steps:
+  - name: plan
+    edit: false
+    persona: planner # 担当ペルソナ
+    instruction: plan
+    rules:
+      - condition: Requirements are clear and implementable
+        next: draft
+      # ユーザーが質問しているだけなら即終了
+      - condition: User is asking a question (not an implementation task)
+        next: COMPLETE
+
+  # draft は workflow_call で別ワークフローに委譲する
+  - name: draft
+    kind: workflow_call
+    call: default-draft
+    rules:
+      - condition: COMPLETE
+        next: COMPLETE
+      - condition: ABORT
+        next: ABORT
