@@ -44,3 +44,5 @@ npm run cli -- to-ccwf fixtures/takt/default.yaml
 
 - `~/.claude/skills/takt-builder` の yaml-schema.md は**ピース YAML（movements 形式）**のドキュメント。本プロジェクトの workflow YAML（steps 形式）とは別スキーマ。混同しない
 - round-trip 損失ゼロが最優先。未知フィールドは必ずパススルー。「対応していないので落とす」は禁止
+
+@.claude/active-team.md

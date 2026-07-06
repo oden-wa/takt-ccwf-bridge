@@ -1,0 +1,14 @@
+{
+  "version": "1",
+  "appliedTeam": "generalist",
+  "appliedAt": "2026-07-06T06:19:49.523Z",
+  "placedFiles": [
+    "/home/wataru/takt-ccwf-bridge/.claude/agents/architect.md",
+    "/home/wataru/takt-ccwf-bridge/.claude/agents/builder.md",
+    "/home/wataru/takt-ccwf-bridge/.claude/agents/qa-reviewer.md",
+    "/home/wataru/takt-ccwf-bridge/.claude/agents/scope-planner.md",
+    "/home/wataru/takt-ccwf-bridge/.claude/agents/shipper.md",
+    "/home/wataru/takt-ccwf-bridge/.claude/active-team.md"
+  ],
+  "agentTeamsFlagSet": false
+}
