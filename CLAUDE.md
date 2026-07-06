@@ -4,7 +4,14 @@ Takt workflow YAML と cc-wf-studio workflow.json の双方向コンバータ。
 **Phase 1 のゴール: 無改造の cc-wf-studio（`ccwf preview` / VSCode 拡張）を Takt ワークフローのビジュアルビューア/エディタとして使えるようにする。** cc-wf-studio のフォークはしない（フォークは Phase 2 で価値確認後に判断）。
 
 **Phase 1 は完了（2026-07-06）。実データ 5 件 + 実ブラウザ E2E で検証済み。**
-Phase 2（フォーク判断）は**見送り**が結論 — 判断材料と段階的な次の一手（Phase 2-lite）は `docs/phase2-assessment.md` を参照。
+Phase 2（フォーク判断）は**見送り**が結論 — 判断材料は `docs/phase2-assessment.md` を参照。
+
+**Phase 2-lite も実装済み（2026-07-06）**: `to-takt --sync-conditions`（connection の condition 編集を
+x-takt rules へ同期。空 condition ガード付き＝キャンバス保存後の JSON に掛けても安全な no-op）と
+`to-ccwf --layout <既存.json>`（position/style のレイアウトキャッシュ引き継ぎ）。
+**重要な確定事実（実 E2E）**: 現行 `ccwf canvas` は保存で connection の condition を全て落とし、
+エッジ描画もしない（experimental）。condition 同期の実トリガーは JSON 手編集 / 将来の改修版 /
+VSCode 拡張（未検証）に限られる。詳細は `docs/phase2-assessment.md` の但し書き参照。
 
 ## 背景（2026-07-06 実現性調査の結論）
 

@@ -14,8 +14,8 @@ Phase 1 完了時点での「cc-wf-studio をフォークするか」の判断�
 
 | キャンバス上の編集 | 保存での挙動 | 現状の to-takt | フォーク無しで対応可能か |
 |---|---|---|---|
-| ノード移動（position） | 保存される | 無視（YAML に対応物なし） | ◯ `.ccwf.json` をレイアウトキャッシュとして保持し、to-ccwf に既存 JSON から position をマージするオプションを足せば可 |
-| edge の condition 編集 | **残存する**（スパイク確定） | 無視（x-takt の rules が正） | ◯ connections と x-takt rules の差分を検出して rules へ同期する「Phase 2-lite」が converter 単体で実装可能 |
+| ノード移動（position） | 保存される | 無視（YAML に対応物なし） | ◯ `.ccwf.json` をレイアウトキャッシュとして保持し、to-ccwf に既存 JSON から position をマージするオプションを足せば可（Phase 2-lite 機能 2 で実装済み） |
+| edge の condition 編集 | **保存で落ちる**（訂正: 2026-07-06 実ブラウザ E2E で確定。旧記述「残存する（スパイク確定）」は誤り。ロード時に `edge.data` へ condition が載らないため、次の保存で実質全損する。詳細は下記の但し書きと `docs/mapping.md` 参照） | 無視（x-takt の rules が正） | △ connections と x-takt rules の差分を検出して rules へ同期する「Phase 2-lite」は converter 単体で実装済みだが、**現行の `ccwf canvas` では同期の実トリガーが無い**（下記の但し書き参照）。空 condition は安全側で無視するガードを入れてあるため、実害（誤って condition を消す事故）は起きない |
 | edge の追加・削除 | 残存する | 無視 | △ 追加 edge → 新 rule の合成は可能だが condition しか情報がない（requires_user_input 等は表現不能） |
 | ノード追加 | 残存する（x-takt なし） | warn + skip | ✕ prompt ノードの free text と Takt の instruction（ファセット参照キー）が意味的に非対応。損失なしで step 化できない |
 | step 内容（persona / policy / rules 詳細）の編集 | x-takt は素通し（UI が無い） | — | ✕ x-takt を編集できる UI が必要 = webview 改修 = **フォーク（AGPL）または upstream 貢献が必須** |
@@ -38,3 +38,24 @@ Phase 1 完了時点での「cc-wf-studio をフォークするか」の判断�
   ノードを足しても Takt YAML は壊れず、単に反映されないだけ
 - 実データ運用時の推奨フロー: `to-ccwf` の出力 JSON は使い捨てにせず保持すると、
   キャンバス上のレイアウト調整が次回以降も活きる（Phase 2-lite の position マージ実装まではファイル保持で代用）
+
+### condition 同期機能（Phase 2-lite 機能 1）の前提に関する但し書き（2026-07-06 実ブラウザ E2E で追記）
+
+現行の `ccwf canvas`（cc-wf-studio-webview 3.34.1 / `ccwf canvas` 0.2.1）は次の 2 点が確定している:
+
+1. **保存で connection の condition が落ちる**（ロード時に `edge.data` へ載らないため、次の保存で
+   実質全損する。保存側シリアライザ自体は condition を書く実装だが、ロード欠落により無意味になる）
+2. **CLI canvas はそもそもエッジ自体を描画しない**（公式サンプルでも edge 数 0 — experimental な
+   実装状態のため、そもそも「キャンバスで connection の条件を編集する」操作自体が現状できない）
+
+したがって、`ccwfToTakt({ syncConditions: true })` の**実際のトリガー**は「`ccwf canvas` でエッジを
+編集した結果」ではなく、次のいずれかに限られる:
+
+- workflow.json を直接手編集して connection.condition を変更するケース（CLI での検証・自動化向け）
+- 将来 edge 描画・condition 編集 UI が実装された cc-wf-studio の改修版
+- VSCode 拡張（AGPL）側のエディタ挙動（未検証。canvas と実装が異なる可能性がある）
+
+このため機能 1 は「保存後の JSON にそのまま適用しても壊れない」という安全性（空 condition を
+同期対象から除外するガード。`docs/mapping.md` 参照）を最優先の設計要件とした。`ccwf canvas` を
+日常運用に使う限り、condition 同期は当面「安全な no-op」として振る舞う（実害はないが、実益も
+edge 描画・condition 編集 UI が使えるようになるまでは限定的）。

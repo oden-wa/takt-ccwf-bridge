@@ -61,7 +61,7 @@ x-takt を置いてよいのは **node.data 内のみ**。以下は保存のた�
 | workflow トップレベルの独自フィールド | 固定キー再構築のため**消える** | トップレベルに x-takt を置かない（start ノードの data に置く） |
 | node トップレベル `name` | `data.name \|\| node.id` で再構築 | **step 名は node.id と data.name の両方に置く**（E2E で 'plan' → 'step-plan' に化けるのを確認） |
 | node `style` | width/height のみ残存 | style に依存しない |
-| edge（connection）の `condition` 以外の data | load 時・save 時とも**落ちる** | edge に独自データを置かない。条件は `condition` フィールドのみ使用可 |
+| edge（connection）の `condition` **含む**全データ | **保存で落ちる**（訂正: 2026-07-06 実ブラウザ E2E で確定。cc-wf-studio-webview 3.34.1 / `ccwf canvas` 0.2.1。ロード時に `edge.data` へ condition が載らないため、保存側シリアライザは condition を書く実装だが、次の保存では読み込めておらず実質全損する。加えて CLI canvas はそもそもエッジ自体を描画しない＝公式サンプルでも 0 本描画。旧記述「condition は保存でも残存する」は誤りだった） | edge の condition をキャンバス編集の入力として信頼しない。`ccwfToTakt({ syncConditions: true })`（Phase 2-lite 機能 1）は condition が空/未定義の connection を「情報なし」として同期対象から除外し、rules を不変に保つ（安全側フォールバック） |
 
 保存時バリデーション（webview 側）: workflow 名・ノード名（`data.name`）は `^[a-zA-Z0-9_-]+$` かつ
 ノード名 50 文字以内。**日本語のワークフロー名/ステップ名は保存できない** → 変換時に ASCII slug 化し、
@@ -71,9 +71,14 @@ x-takt を置いてよいのは **node.data 内のみ**。以下は保存のた�
 
 1. **rules の表現**: 案 A = step ノードから直接 N 本の条件付きエッジ（connection の `condition` フィールドに条件文）。
    案 B = step ノードの後ろに `switch` ノードを自動挿入し、その分岐エッジにする。
-   → **2026-07-06 確定事実**: connection は `condition` フィールドを持て、キャンバス保存でも残存する
-   （`condition` **以外**の独自フィールドは保存で落ちる）。案 A は `condition` のみで表現できる範囲なら成立。
-   `requires_user_input` 等 condition に収まらない属性は step 側の x-takt（rules 原文）に持たせる
+   → **2026-07-06 時点の記述（誤り。同日中に訂正）**: connection は `condition` フィールドを持て、
+   キャンバス保存でも残存すると記載していたが、**同日の実ブラウザ E2E（cc-wf-studio-webview 3.34.1 /
+   `ccwf canvas` 0.2.1）で誤りと判明**。ロード時に `edge.data` へ condition が載らないため、保存の
+   たびに condition を含む connection の全データが実質的に落ちる（CLI canvas はエッジ自体も描画しない
+   experimental 機能）。案 A（condition フィールドでの表現）自体は据え置くが、これは**表示専用**であり
+   キャンバス編集の入力として信頼できない。`requires_user_input` 等 condition に収まらない属性は
+   引き続き step 側の x-takt（rules 原文）に持たせる。condition 編集の同期（Phase 2-lite 機能 1）は
+   空 condition を安全側で無視するガードを必須とする（docs/phase2-assessment.md 参照）
 2. **parallel の表現**: `group` ノードに展開すると見た目は良いが round-trip が複雑。
    Phase 1 は「単一ノード＋ x-takt に parallel 定義丸ごと」で開始し、表示改善は後回しで良い
 3. **step ノードの種別**: 全 step を `subAgent` ノードにするか `prompt` ノードにするか。
