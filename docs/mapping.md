@@ -23,6 +23,14 @@ Phase 1 の設計ドキュメント。実装はこのマッピングを正とす
 | `parallel:` を持つ step | `group` ノード＋内部ノード、または単一ノード＋メタデータ（論点 2） | fixtures: peer-review.yaml, compound-eye.yaml |
 | `requires_user_input: true` のルール | `askUserQuestion` ノード経由、またはエッジ属性（論点 1 に従属） | |
 
+終端ルール（`next: COMPLETE` / `next: ABORT` / `return: <X>`）を一切持たない Takt ワークフローは、
+to-ccwf 変換自体は例外を出さずに成功するが、生成物には `end` ノードが 1 つも含まれないため
+`ccwf validate`（`validateAIGeneratedWorkflow`）は `MISSING_END_NODE` で失敗する。これは意図した
+仕様であり、コンバータが合成の end ノードを補って辻褄を合わせることはしない（CLAUDE.md の行動
+原則「フォールバック実装を勝手に追加しない」に従う）。実際の Takt ワークフローは必ずいずれかの
+終端ルールを持つため、この経路は Phase 1 のスコープ外として扱う（`test/to-ccwf.test.ts` の
+ad-hoc ワークフローで固定済み）。
+
 ## Takt 固有フィールドの扱い（ccwf 側に対応物がないもの）
 
 `persona` / `policy` / `knowledge` / `instruction` / `output_contracts` / `provider_options` /
