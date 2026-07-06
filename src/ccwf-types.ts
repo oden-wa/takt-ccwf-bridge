@@ -22,6 +22,8 @@ export interface CcwfNode {
   name: string;
   position: CcwfPosition;
   data: Record<string, unknown>;
+  /** キャンバス保存で width/height のみ残存する（docs/mapping.md 参照）。Phase 2-lite のレイアウトキャッシュ対象。 */
+  style?: Record<string, unknown>;
 }
 
 export interface CcwfConnection {

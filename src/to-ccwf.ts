@@ -14,9 +14,55 @@
  * - `next` が未知 step 名の場合はエッジを作らず console.warn するだけに留める
  *   （「対応していないので落とす」の禁止は x-takt パススルーには適用されるが、
  *   壊れた遷移まで無理にエッジ化はしない）。
+ *
+ * `classifyRuleEdge` / `slugNodeId` は Phase 2-lite（`src/to-takt.ts` の condition 同期）
+ * からも呼ばれる。「rule がエッジを生成するか、生成するならどの遷移先か」の判定を
+ * ここで一元化し、to-ccwf のエッジ生成と to-takt の同期判定がズレないようにする。
  */
 import type { CcwfConnection, CcwfNode, CcwfWorkflow } from './ccwf-types.js';
 import type { TaktRule, TaktStep, TaktWorkflow } from './takt-types.js';
+
+/** `layoutFrom` で引き継ぐノード配置キャッシュ（機能 2）。 */
+export interface TaktToCcwfOptions {
+  /**
+   * 既存の workflow.json（キャンバスでレイアウト調整済みのもの）。
+   * 同じノード id があれば、その `position`（と `style` があればそれも）を生成ノードへコピーする。
+   * 無い id は従来どおり自動レイアウトする。余分なノードは無視する。
+   */
+  layoutFrom?: CcwfWorkflow;
+}
+
+/**
+ * rule がエッジを生成する場合の遷移先を判定する（to-ccwf のエッジ生成、
+ * to-takt の condition 同期の両方で共有する）。
+ *
+ * - `return` があれば `return`（`next` は無視される）
+ * - `next` 未指定、または自己ループ（`next === step.name`）なら `none`（エッジ無し）
+ * - `next: COMPLETE` / `next: ABORT` はそれぞれ専用の終端種別
+ * - それ以外は `next` で指定された step 名（既知か否かは呼び出し側が判定する）
+ */
+export type RuleEdgeTarget =
+  | { kind: 'none' }
+  | { kind: 'complete' }
+  | { kind: 'abort' }
+  | { kind: 'return'; value: string }
+  | { kind: 'step'; name: string };
+
+export function classifyRuleEdge(step: TaktStep, rule: TaktRule): RuleEdgeTarget {
+  if (rule.return !== undefined) {
+    return { kind: 'return', value: rule.return };
+  }
+  if (rule.next === undefined || rule.next === step.name) {
+    return { kind: 'none' };
+  }
+  if (rule.next === 'COMPLETE') {
+    return { kind: 'complete' };
+  }
+  if (rule.next === 'ABORT') {
+    return { kind: 'abort' };
+  }
+  return { kind: 'step', name: rule.next };
+}
 
 /** 決定的な出力にするための固定タイムスタンプ（キャンバス保存で上書きされる値なので中身に意味はない）。 */
 const FIXED_TIMESTAMP = '1970-01-01T00:00:00.000Z';
@@ -34,7 +80,7 @@ function isReservedNodeId(id: string): boolean {
 }
 
 /** ノード id / node.name（`^[a-zA-Z0-9_-]+$`）用の slug。大文字は保持する。 */
-function slugNodeId(value: string): string {
+export function slugNodeId(value: string): string {
   return value.replace(/[^a-zA-Z0-9_-]/g, '-');
 }
 
@@ -99,7 +145,21 @@ function stepPrompt(step: TaktStep): string {
   return '';
 }
 
-export function taktToCcwf(takt: TaktWorkflow): CcwfWorkflow {
+/**
+ * `options.layoutFrom` のノードを id で引けるようにしたキャッシュを適用する（機能 2）。
+ * 同じ id のノードがあれば `position`（と `style` があれば）を上書きする。無ければそのまま。
+ */
+function applyLayoutCache(node: CcwfNode, layoutById: ReadonlyMap<string, CcwfNode>): CcwfNode {
+  const cached = layoutById.get(node.id);
+  if (cached === undefined) return node;
+  return {
+    ...node,
+    position: cached.position,
+    ...(cached.style !== undefined ? { style: cached.style } : {}),
+  };
+}
+
+export function taktToCcwf(takt: TaktWorkflow, options: TaktToCcwfOptions = {}): CcwfWorkflow {
   const { steps, ...workflowRest } = takt;
 
   // --- 1. step → prompt ノード ---
@@ -169,38 +229,36 @@ export function taktToCcwf(takt: TaktWorkflow): CcwfWorkflow {
 
   function resolveRuleConnection(step: TaktStep, fromId: string, rule: TaktRule): void {
     const condition = rule.condition ?? rule.when;
+    const target = classifyRuleEdge(step, rule);
 
-    if (rule.return !== undefined) {
-      const returnName = slugNodeId(rule.return);
-      const endId = ensureEndNode(`end-return-${returnName}`, returnName);
-      pushConnection(fromId, endId, condition);
-      return;
+    switch (target.kind) {
+      case 'none':
+        // next 未指定、または自己ループ（next === 自ステップ名）。
+        // 後者は SELF_CONNECTION 回避のためエッジを生成しない（例: default.yaml write_tests）。
+        return;
+      case 'return': {
+        const returnName = slugNodeId(target.value);
+        pushConnection(fromId, ensureEndNode(`end-return-${returnName}`, returnName), condition);
+        return;
+      }
+      case 'complete':
+        pushConnection(fromId, ensureEndNode('end-complete', 'COMPLETE'), condition);
+        return;
+      case 'abort':
+        pushConnection(fromId, ensureEndNode('end-abort', 'ABORT'), condition);
+        return;
+      case 'step': {
+        const toId = stepIdByName.get(target.name);
+        if (toId === undefined) {
+          console.warn(
+            `taktToCcwf: step "${step.name}" の rule が未知の step "${target.name}" を next に指定しています。エッジは生成しません。`,
+          );
+          return;
+        }
+        pushConnection(fromId, toId, condition);
+        return;
+      }
     }
-
-    if (rule.next === undefined || rule.next === step.name) {
-      // next 未指定、または自己ループ（next === 自ステップ名）。
-      // 後者は SELF_CONNECTION 回避のためエッジを生成しない（例: default.yaml write_tests）。
-      return;
-    }
-
-    if (rule.next === 'COMPLETE') {
-      pushConnection(fromId, ensureEndNode('end-complete', 'COMPLETE'), condition);
-      return;
-    }
-
-    if (rule.next === 'ABORT') {
-      pushConnection(fromId, ensureEndNode('end-abort', 'ABORT'), condition);
-      return;
-    }
-
-    const toId = stepIdByName.get(rule.next);
-    if (toId === undefined) {
-      console.warn(
-        `taktToCcwf: step "${step.name}" の rule が未知の step "${rule.next}" を next に指定しています。エッジは生成しません。`,
-      );
-      return;
-    }
-    pushConnection(fromId, toId, condition);
   }
 
   // start → initial step
@@ -223,12 +281,18 @@ export function taktToCcwf(takt: TaktWorkflow): CcwfWorkflow {
     }
   }
 
+  // --- 5. レイアウトキャッシュ適用（機能 2。layoutFrom 未指定なら no-op） ---
+  const layoutById = new Map((options.layoutFrom?.nodes ?? []).map((node) => [node.id, node]));
+  const nodes = [startNode, ...stepNodes, ...endNodesById.values()].map((node) =>
+    applyLayoutCache(node, layoutById),
+  );
+
   return {
     id: `takt-${takt.name}`,
     name: slugWorkflowName(takt.name),
     ...(takt.description !== undefined ? { description: takt.description } : {}),
     version: '1.0.0',
-    nodes: [startNode, ...stepNodes, ...endNodesById.values()],
+    nodes,
     connections,
     createdAt: FIXED_TIMESTAMP,
     updatedAt: FIXED_TIMESTAMP,
