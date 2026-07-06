@@ -1,0 +1,31 @@
+{
+  "name": "takt-ccwf-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bidirectional converter between Takt workflow YAML and cc-wf-studio workflow.json (Phase 1: use unmodified cc-wf-studio as a visual viewer/editor for Takt workflows)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "takt-ccwf": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cli": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@cc-wf-studio/core": "^0.3.0",
+    "yaml": "^2.7.0"
+  },
+  "devDependencies": {
+    "@cc-wf-studio/cli": "^0.2.1",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}
