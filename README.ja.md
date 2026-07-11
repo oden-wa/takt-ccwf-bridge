@@ -75,8 +75,10 @@ takt-ccwf to-ccwf fixtures/takt/en/peer-review.yaml -o examples/peer-review.ccwf
 
 以下のバージョンで開発・動作確認している:
 
-- [Takt](https://github.com/nrslib/takt) `0.48.0`（`fixtures/takt/` のワークフロー YAML
-  および `src/takt-types.ts` のスキーマ起こしの元）
+- [Takt](https://github.com/nrslib/takt) `0.51.0`（最新安定版。`fixtures/takt/` は
+  この版に同梱されるワークフロー YAML とバイト完全一致）。`src/takt-types.ts` は元々
+  `0.48.0` を元にスキーマを起こしたが、この間でワークフロー YAML フォーマットに
+  変更はない
 - [cc-wf-studio](https://github.com/breaking-brake/cc-wf-studio) `core@0.3.0` /
   `cli@0.2.1`、workflow schema `1.0.0`
   （[reference/cc-wf-studio/workflow-schema.json](reference/cc-wf-studio/workflow-schema.json)）
