@@ -70,6 +70,23 @@ takt-ccwf to-ccwf fixtures/takt/en/default.yaml -o examples/default.ccwf.json
 takt-ccwf to-ccwf fixtures/takt/en/peer-review.yaml -o examples/peer-review.ccwf.json
 ```
 
+## Compatibility
+
+Built and verified against:
+
+- [Takt](https://github.com/nrslib/takt) `0.48.0` (the source of the `fixtures/takt/`
+  workflow YAML and the schema `src/takt-types.ts` was drafted from)
+- [cc-wf-studio](https://github.com/breaking-brake/cc-wf-studio) `core@0.3.0` /
+  `cli@0.2.1`, workflow schema `1.0.0`
+  ([reference/cc-wf-studio/workflow-schema.json](reference/cc-wf-studio/workflow-schema.json))
+- cc-wf-studio VSCode extension `3.35.1` (for the canvas-save behavior noted in
+  [Known limitations](#known-limitations))
+
+Takt's workflow YAML format isn't formally versioned; both projects are moving targets,
+so a newer Takt or cc-wf-studio release may not convert cleanly. If you hit a schema
+mismatch, please open an issue with your Takt version (`takt --version`) and the failing
+YAML.
+
 ## Design
 
 - Every Takt step is embedded verbatim in the node's `x-takt` field — **`x-takt` is the

@@ -71,6 +71,23 @@ takt-ccwf to-ccwf fixtures/takt/en/default.yaml -o examples/default.ccwf.json
 takt-ccwf to-ccwf fixtures/takt/en/peer-review.yaml -o examples/peer-review.ccwf.json
 ```
 
+## 対応バージョン
+
+以下のバージョンで開発・動作確認している:
+
+- [Takt](https://github.com/nrslib/takt) `0.48.0`（`fixtures/takt/` のワークフロー YAML
+  および `src/takt-types.ts` のスキーマ起こしの元）
+- [cc-wf-studio](https://github.com/breaking-brake/cc-wf-studio) `core@0.3.0` /
+  `cli@0.2.1`、workflow schema `1.0.0`
+  （[reference/cc-wf-studio/workflow-schema.json](reference/cc-wf-studio/workflow-schema.json)）
+- cc-wf-studio VSCode 拡張 `3.35.1`（[既知の制約](#既知の制約)に記載のキャンバス保存
+  挙動の検証に使用）
+
+Takt のワークフロー YAML フォーマットは正式にバージョニングされておらず、両プロジェクト
+とも開発中のため、より新しい Takt / cc-wf-studio では正しく変換できない可能性がある。
+スキーマの不一致に遭遇した場合は、Takt のバージョン（`takt --version`）と失敗した
+YAML を添えて issue を立ててほしい。
+
 ## 設計
 
 - 各 Takt step はノードの `x-takt` フィールドへ原文のまま埋め込まれる —
