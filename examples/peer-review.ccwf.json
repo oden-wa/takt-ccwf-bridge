@@ -1,0 +1,510 @@
+{
+  "id": "takt-peer-review",
+  "name": "peer-review",
+  "description": "Specialist parallel peer reviewers (+ ai-antipattern-review-2nd) ⇄ fix loop, followed by a parallel merge-readiness/supervise final gate.",
+  "version": "1.0.0",
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "name": "Start",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Start",
+        "x-takt": {
+          "name": "peer-review",
+          "description": "Specialist parallel peer reviewers (+ ai-antipattern-review-2nd) ⇄ fix loop, followed by a parallel merge-readiness/supervise final gate.",
+          "subworkflow": {
+            "callable": true,
+            "visibility": "internal",
+            "returns": [
+              "need_replan"
+            ],
+            "params": {
+              "arch_knowledge": {
+                "type": "facet_ref[]",
+                "facet_kind": "knowledge",
+                "default": [
+                  "architecture",
+                  "takt"
+                ]
+              },
+              "fix_knowledge": {
+                "type": "facet_ref[]",
+                "facet_kind": "knowledge",
+                "default": [
+                  "takt",
+                  "architecture"
+                ]
+              }
+            }
+          },
+          "workflow_config": {
+            "provider_options": {
+              "codex": {
+                "network_access": true
+              },
+              "opencode": {
+                "network_access": true
+              }
+            }
+          },
+          "max_steps": 30,
+          "initial_step": "reviewers",
+          "loop_monitors": [
+            {
+              "cycle": [
+                "reviewers",
+                "final-gate",
+                "fix"
+              ],
+              "threshold": 5,
+              "judge": {
+                "persona": "supervisor",
+                "instruction": "loop-monitor-reviewers-fix",
+                "rules": [
+                  {
+                    "condition": "Healthy (findings decreasing, fixes applied)",
+                    "next": "reviewers"
+                  },
+                  {
+                    "condition": "Unproductive (same findings repeating)",
+                    "next": "COMPLETE"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "reviewers",
+      "type": "prompt",
+      "name": "reviewers",
+      "position": {
+        "x": 300,
+        "y": 0
+      },
+      "data": {
+        "label": "⇉ reviewers (6 parallel)",
+        "name": "reviewers",
+        "prompt": "⇉ parallel (6):\n  - arch-review\n  - security-review\n  - qa-review\n  - testing-review\n  - coding-review\n  - ai-antipattern-review-2nd\n\nrules:\n  1. all(\"approved\") → final-gate\n  2. any(\"needs_fix\") → fix",
+        "x-takt": {
+          "name": "reviewers",
+          "tags": [
+            "review"
+          ],
+          "parallel": [
+            {
+              "name": "arch-review",
+              "tags": [
+                "review"
+              ],
+              "edit": false,
+              "persona": "architecture-reviewer",
+              "policy": "review",
+              "knowledge": {
+                "$param": "arch_knowledge"
+              },
+              "provider_options": {
+                "extends": "review-readonly"
+              },
+              "rules": [
+                {
+                  "condition": "approved"
+                },
+                {
+                  "condition": "needs_fix"
+                }
+              ],
+              "instruction": "review-arch",
+              "output_contracts": {
+                "report": [
+                  {
+                    "name": "architect-review.md",
+                    "format": "architecture-review"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "security-review",
+              "tags": [
+                "review"
+              ],
+              "edit": false,
+              "persona": "security-reviewer",
+              "policy": "review",
+              "knowledge": "security",
+              "provider_options": {
+                "extends": "review-readonly"
+              },
+              "rules": [
+                {
+                  "condition": "approved"
+                },
+                {
+                  "condition": "needs_fix"
+                }
+              ],
+              "instruction": "review-security",
+              "output_contracts": {
+                "report": [
+                  {
+                    "name": "security-review.md",
+                    "format": "security-review"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "qa-review",
+              "tags": [
+                "review"
+              ],
+              "edit": false,
+              "persona": "qa-reviewer",
+              "policy": [
+                "review",
+                "qa"
+              ],
+              "provider_options": {
+                "extends": "review-readonly"
+              },
+              "rules": [
+                {
+                  "condition": "approved"
+                },
+                {
+                  "condition": "needs_fix"
+                }
+              ],
+              "instruction": "review-qa",
+              "output_contracts": {
+                "report": [
+                  {
+                    "name": "qa-review.md",
+                    "format": "qa-review"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "testing-review",
+              "tags": [
+                "review"
+              ],
+              "edit": false,
+              "persona": "testing-reviewer",
+              "policy": [
+                "review",
+                "testing"
+              ],
+              "knowledge": [
+                "unit-testing",
+                "e2e-testing"
+              ],
+              "provider_options": {
+                "extends": "review-readonly"
+              },
+              "rules": [
+                {
+                  "condition": "approved"
+                },
+                {
+                  "condition": "needs_fix"
+                }
+              ],
+              "instruction": "review-test",
+              "output_contracts": {
+                "report": [
+                  {
+                    "name": "testing-review.md",
+                    "format": "testing-review"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "coding-review",
+              "tags": [
+                "review"
+              ],
+              "edit": false,
+              "persona": "coding-reviewer",
+              "policy": [
+                "review",
+                "coding"
+              ],
+              "pass_previous_response": false,
+              "provider_options": {
+                "extends": "review-readonly"
+              },
+              "instruction": "review-coding",
+              "rules": [
+                {
+                  "condition": "approved"
+                },
+                {
+                  "condition": "needs_fix"
+                }
+              ],
+              "output_contracts": {
+                "report": [
+                  {
+                    "name": "coding-review.md",
+                    "format": "coding-review"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "ai-antipattern-review-2nd",
+              "tags": [
+                "review"
+              ],
+              "edit": false,
+              "persona": "ai-antipattern-reviewer",
+              "policy": [
+                "review",
+                "ai-antipattern"
+              ],
+              "provider_options": {
+                "extends": "review-readonly"
+              },
+              "instruction": "ai-antipattern-review",
+              "rules": [
+                {
+                  "condition": "approved"
+                },
+                {
+                  "condition": "needs_fix"
+                }
+              ],
+              "output_contracts": {
+                "report": [
+                  {
+                    "name": "ai-antipattern-review.md",
+                    "format": "ai-antipattern-review"
+                  }
+                ]
+              }
+            }
+          ],
+          "rules": [
+            {
+              "condition": "all(\"approved\")",
+              "next": "final-gate"
+            },
+            {
+              "condition": "any(\"needs_fix\")",
+              "next": "fix"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "final-gate",
+      "type": "prompt",
+      "name": "final-gate",
+      "position": {
+        "x": 600,
+        "y": 0
+      },
+      "data": {
+        "label": "⤷ merge-readiness-final-gate (workflow_call)",
+        "name": "final-gate",
+        "prompt": "⤷ workflow_call: merge-readiness-final-gate\nargs: supervise_knowledge={\"$param\":\"arch_knowledge\"}\n\nrules:\n  1. COMPLETE → COMPLETE\n  2. needs_fix → fix\n  3. need_replan → return: need_replan\n  4. ABORT → ABORT",
+        "x-takt": {
+          "name": "final-gate",
+          "kind": "workflow_call",
+          "call": "merge-readiness-final-gate",
+          "args": {
+            "supervise_knowledge": {
+              "$param": "arch_knowledge"
+            }
+          },
+          "rules": [
+            {
+              "condition": "COMPLETE",
+              "next": "COMPLETE"
+            },
+            {
+              "condition": "needs_fix",
+              "next": "fix"
+            },
+            {
+              "condition": "need_replan",
+              "return": "need_replan"
+            },
+            {
+              "condition": "ABORT",
+              "next": "ABORT"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fix",
+      "type": "prompt",
+      "name": "fix",
+      "position": {
+        "x": 900,
+        "y": 0
+      },
+      "data": {
+        "label": "fix",
+        "name": "fix",
+        "prompt": "persona: coder | policy: coding, testing\nknowledge: {\"$param\":\"fix_knowledge\"}\ninstruction: fix | edit: true\nrequired_permission_mode: edit\n\nrules:\n  1. Fix complete → reviewers\n  2. Cannot proceed, insufficient info → return: need_replan",
+        "x-takt": {
+          "name": "fix",
+          "tags": [
+            "coding"
+          ],
+          "edit": true,
+          "persona": "coder",
+          "policy": [
+            "coding",
+            "testing"
+          ],
+          "knowledge": {
+            "$param": "fix_knowledge"
+          },
+          "provider_options": {
+            "extends": "edit"
+          },
+          "required_permission_mode": "edit",
+          "pass_previous_response": false,
+          "rules": [
+            {
+              "condition": "Fix complete",
+              "next": "reviewers"
+            },
+            {
+              "condition": "Cannot proceed, insufficient info",
+              "return": "need_replan"
+            }
+          ],
+          "instruction": "fix"
+        }
+      }
+    },
+    {
+      "id": "end-complete",
+      "type": "end",
+      "name": "COMPLETE",
+      "position": {
+        "x": 1200,
+        "y": 0
+      },
+      "data": {
+        "label": "COMPLETE"
+      }
+    },
+    {
+      "id": "end-return-need_replan",
+      "type": "end",
+      "name": "need_replan",
+      "position": {
+        "x": 1200,
+        "y": 175
+      },
+      "data": {
+        "label": "need_replan"
+      }
+    },
+    {
+      "id": "end-abort",
+      "type": "end",
+      "name": "ABORT",
+      "position": {
+        "x": 1200,
+        "y": -175
+      },
+      "data": {
+        "label": "ABORT"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "c1",
+      "from": "start",
+      "to": "reviewers",
+      "fromPort": "output",
+      "toPort": "input"
+    },
+    {
+      "id": "c2",
+      "from": "reviewers",
+      "to": "final-gate",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "all(\"approved\")"
+    },
+    {
+      "id": "c3",
+      "from": "reviewers",
+      "to": "fix",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "any(\"needs_fix\")"
+    },
+    {
+      "id": "c4",
+      "from": "final-gate",
+      "to": "end-complete",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "COMPLETE"
+    },
+    {
+      "id": "c5",
+      "from": "final-gate",
+      "to": "fix",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "needs_fix"
+    },
+    {
+      "id": "c6",
+      "from": "final-gate",
+      "to": "end-return-need_replan",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "need_replan"
+    },
+    {
+      "id": "c7",
+      "from": "final-gate",
+      "to": "end-abort",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "ABORT"
+    },
+    {
+      "id": "c8",
+      "from": "fix",
+      "to": "reviewers",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "Fix complete"
+    },
+    {
+      "id": "c9",
+      "from": "fix",
+      "to": "end-return-need_replan",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "Cannot proceed, insufficient info"
+    }
+  ],
+  "createdAt": "1970-01-01T00:00:00.000Z",
+  "updatedAt": "1970-01-01T00:00:00.000Z"
+}

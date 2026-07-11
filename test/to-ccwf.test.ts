@@ -2,7 +2,7 @@
  * taktToCcwf（Takt workflow YAML → cc-wf-studio workflow.json）のテスト。
  *
  * 受け入れ条件（タスク指示より）:
- * - fixtures/takt/*.yaml 全 8 件（commented.yaml 含む）が例外なく変換でき、
+ * - fixtures/takt/*.yaml 全 7 件（commented.yaml 含む）が例外なく変換でき、
  *   `validateAIGeneratedWorkflow`（@cc-wf-studio/core）で valid になる
  * - default.yaml: rules が condition 付き connection になる／COMPLETE・ABORT が
  *   end ノードに落ちる／write_tests の自己ループエッジが無い／workflow_call step が
@@ -22,9 +22,9 @@ import type { TaktWorkflow } from '../src/takt-types.js';
 import { taktToCcwf } from '../src/to-ccwf.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const FIXTURES_DIR = join(__dirname, '../fixtures/takt');
+const FIXTURES_DIR = join(__dirname, '../fixtures/takt/en');
 
-/** fixtures/takt 全 8 件（実データ 7 件 + コメント保持テスト用 1 件）。 */
+/** fixtures/takt 全 7 件（実データ 7 件 + コメント保持テスト用 1 件）。 */
 const ALL_FIXTURES = [
   'commented.yaml',
   'compound-eye.yaml',
@@ -32,7 +32,6 @@ const ALL_FIXTURES = [
   'default-mini.yaml',
   'default-peer-review.yaml',
   'default.yaml',
-  'peer-review-with-fc.yaml',
   'peer-review.yaml',
 ];
 
@@ -81,7 +80,7 @@ describe('taktToCcwf', () => {
       const writeTestsId = findStepNode(ccwf, 'write_tests').id;
 
       const planToWriteTests = ccwf.connections.find((c) => c.from === planId && c.to === writeTestsId);
-      expect(planToWriteTests?.condition).toBe('要件が明確で実装可能');
+      expect(planToWriteTests?.condition).toBe('Requirements are clear and implementable');
 
       expect(ccwf.nodes.find((n) => n.id === 'end-complete')).toBeDefined();
       expect(ccwf.nodes.find((n) => n.id === 'end-abort')).toBeDefined();
@@ -106,7 +105,7 @@ describe('taktToCcwf', () => {
       const ccwf = taktToCcwf(workflow);
 
       const prompt = findStepNode(ccwf, 'write_tests').data.prompt;
-      expect(prompt).toContain('テスト作成が完了した → draft');
+      expect(prompt).toContain('Tests written successfully → draft');
       expect(prompt).toContain('自ループ');
     });
 
@@ -130,7 +129,7 @@ describe('taktToCcwf', () => {
 
       const reviewersXTakt = xTaktOf(findStepNode(ccwf, 'reviewers'));
       expect(Array.isArray(reviewersXTakt.parallel)).toBe(true);
-      expect(reviewersXTakt.parallel).toHaveLength(7);
+      expect(reviewersXTakt.parallel).toHaveLength(6);
     });
 
     it('turns a `return` rule into an end-return-* node', async () => {
@@ -152,7 +151,7 @@ describe('taktToCcwf', () => {
       const ccwf = taktToCcwf(workflow);
 
       const prompt = findStepNode(ccwf, 'reviewers').data.prompt;
-      expect(prompt).toContain('⇉ parallel (7):');
+      expect(prompt).toContain('⇉ parallel (6):');
       expect(prompt).toContain('- arch-review');
       expect(prompt).toContain('- ai-antipattern-review-2nd');
     });

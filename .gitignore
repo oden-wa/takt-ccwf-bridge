@@ -2,3 +2,8 @@ node_modules/
 dist/
 *.log
 out/
+
+# local-only agent configs
+CLAUDE.md
+.claude/
+.vscode/

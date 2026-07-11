@@ -17,7 +17,7 @@ import { applyTaktWorkflow, ccwfToTakt } from '../src/to-takt.js';
 import { taktToCcwf } from '../src/to-ccwf.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const FIXTURES_DIR = join(__dirname, '../fixtures/takt');
+const FIXTURES_DIR = join(__dirname, '../fixtures/takt/en');
 
 function findStepNodeId(ccwf: CcwfWorkflow, stepName: string): string {
   const node = ccwf.nodes.find(
@@ -84,7 +84,12 @@ describe('Phase 2-lite 機能1: ccwfToTakt({ syncConditions: true })', () => {
     const { workflow, syncedConditions } = ccwfToTakt(edited, { syncConditions: true });
 
     expect(syncedConditions).toEqual([
-      { step: 'plan', ruleIndex: 0, before: '要件が明確で実装可能', after: 'EDITED CONDITION' },
+      {
+        step: 'plan',
+        ruleIndex: 0,
+        before: 'Requirements are clear and implementable',
+        after: 'EDITED CONDITION',
+      },
     ]);
 
     const planStep = workflow.steps.find((s) => s.name === 'plan');
@@ -300,7 +305,12 @@ describe('Phase 2-lite 機能1: ccwfToTakt({ syncConditions: true })', () => {
 
     expect(skippedNodes).toEqual([]);
     expect(syncedConditions).toEqual([
-      { step: 'plan', ruleIndex: 0, before: '要件が明確で実装可能', after: 'COMBINED EDIT' },
+      {
+        step: 'plan',
+        ruleIndex: 0,
+        before: 'Requirements are clear and implementable',
+        after: 'COMBINED EDIT',
+      },
     ]);
 
     const planStep = workflow.steps.find((s) => s.name === 'plan');

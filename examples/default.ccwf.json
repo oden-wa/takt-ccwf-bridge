@@ -1,0 +1,371 @@
+{
+  "id": "takt-default",
+  "name": "default",
+  "description": "Test-first development workflow (plan -> write tests -> draft (implement + AI self-review) -> peer-review (specialist reviewers + merge-readiness + supervise) -> COMPLETE).",
+  "version": "1.0.0",
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "name": "Start",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Start",
+        "x-takt": {
+          "name": "default",
+          "description": "Test-first development workflow (plan -> write tests -> draft (implement + AI self-review) -> peer-review (specialist reviewers + merge-readiness + supervise) -> COMPLETE).",
+          "workflow_config": {
+            "provider_options": {
+              "codex": {
+                "network_access": true
+              },
+              "opencode": {
+                "network_access": true
+              }
+            }
+          },
+          "max_steps": 30,
+          "initial_step": "plan"
+        }
+      }
+    },
+    {
+      "id": "plan",
+      "type": "prompt",
+      "name": "plan",
+      "position": {
+        "x": 300,
+        "y": 0
+      },
+      "data": {
+        "label": "plan",
+        "name": "plan",
+        "prompt": "persona: planner\nknowledge: architecture\ninstruction: plan | edit: false\n\nrules:\n  1. Requirements are clear and implementable → write_tests\n  2. User is asking a question (not an implementation task) → COMPLETE\n  3. Requirements unclear, insufficient info → ABORT （appendix あり）\n\nreport: plan.md (plan)",
+        "x-takt": {
+          "name": "plan",
+          "tags": [
+            "plan"
+          ],
+          "edit": false,
+          "persona": "planner",
+          "knowledge": "architecture",
+          "provider_options": {
+            "claude": {
+              "allowed_tools": [
+                "Read",
+                "Glob",
+                "Grep",
+                "Bash",
+                "WebSearch",
+                "WebFetch"
+              ]
+            }
+          },
+          "rules": [
+            {
+              "condition": "Requirements are clear and implementable",
+              "next": "write_tests"
+            },
+            {
+              "condition": "User is asking a question (not an implementation task)",
+              "next": "COMPLETE"
+            },
+            {
+              "condition": "Requirements unclear, insufficient info",
+              "next": "ABORT",
+              "appendix": "Clarifications needed:\n- {Question 1}\n- {Question 2}\n"
+            }
+          ],
+          "instruction": "plan",
+          "output_contracts": {
+            "report": [
+              {
+                "name": "plan.md",
+                "format": "plan"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "write_tests",
+      "type": "prompt",
+      "name": "write_tests",
+      "position": {
+        "x": 600,
+        "y": 0
+      },
+      "data": {
+        "label": "write_tests",
+        "name": "write_tests",
+        "prompt": "persona: coder | policy: coding, testing\nknowledge: architecture, unit-testing, e2e-testing\ninstruction: write-tests-first | edit: true\nrequired_permission_mode: edit\n\nrules:\n  1. Tests written successfully → draft\n  2. Cannot proceed because the test target is not implemented yet, so skip test writing → draft\n  3. Cannot proceed with test writing → ABORT\n  4. User input needed for clarification → write_tests （自ループ、要ユーザー入力、対話時のみ）\n\nreport: test-report.md (test-report)",
+        "x-takt": {
+          "name": "write_tests",
+          "tags": [
+            "coding",
+            "test-planning"
+          ],
+          "edit": true,
+          "persona": "coder",
+          "policy": [
+            "coding",
+            "testing"
+          ],
+          "knowledge": [
+            "architecture",
+            "unit-testing",
+            "e2e-testing"
+          ],
+          "provider_options": {
+            "claude": {
+              "allowed_tools": [
+                "Read",
+                "Glob",
+                "Grep",
+                "Edit",
+                "Write",
+                "Bash",
+                "WebSearch",
+                "WebFetch"
+              ]
+            }
+          },
+          "required_permission_mode": "edit",
+          "instruction": "write-tests-first",
+          "rules": [
+            {
+              "condition": "Tests written successfully",
+              "next": "draft"
+            },
+            {
+              "condition": "Cannot proceed because the test target is not implemented yet, so skip test writing",
+              "next": "draft"
+            },
+            {
+              "condition": "Cannot proceed with test writing",
+              "next": "ABORT"
+            },
+            {
+              "condition": "User input needed for clarification",
+              "next": "write_tests",
+              "requires_user_input": true,
+              "interactive_only": true
+            }
+          ],
+          "output_contracts": {
+            "report": [
+              {
+                "name": "test-report.md",
+                "format": "test-report"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "draft",
+      "type": "prompt",
+      "name": "draft",
+      "position": {
+        "x": 900,
+        "y": 0
+      },
+      "data": {
+        "label": "⤷ default-draft (workflow_call)",
+        "name": "draft",
+        "prompt": "⤷ workflow_call: default-draft\nargs: impl_instruction=implement-after-tests\n\nrules:\n  1. COMPLETE → peer-review\n  2. need_replan → plan\n  3. ABORT → ABORT",
+        "x-takt": {
+          "name": "draft",
+          "kind": "workflow_call",
+          "call": "default-draft",
+          "args": {
+            "impl_instruction": "implement-after-tests"
+          },
+          "rules": [
+            {
+              "condition": "COMPLETE",
+              "next": "peer-review"
+            },
+            {
+              "condition": "need_replan",
+              "next": "plan"
+            },
+            {
+              "condition": "ABORT",
+              "next": "ABORT"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "peer-review",
+      "type": "prompt",
+      "name": "peer-review",
+      "position": {
+        "x": 1200,
+        "y": 0
+      },
+      "data": {
+        "label": "⤷ default-peer-review (workflow_call)",
+        "name": "peer-review",
+        "prompt": "⤷ workflow_call: default-peer-review\n\nrules:\n  1. COMPLETE → COMPLETE\n  2. need_replan → plan\n  3. ABORT → ABORT",
+        "x-takt": {
+          "name": "peer-review",
+          "kind": "workflow_call",
+          "call": "default-peer-review",
+          "rules": [
+            {
+              "condition": "COMPLETE",
+              "next": "COMPLETE"
+            },
+            {
+              "condition": "need_replan",
+              "next": "plan"
+            },
+            {
+              "condition": "ABORT",
+              "next": "ABORT"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "end-complete",
+      "type": "end",
+      "name": "COMPLETE",
+      "position": {
+        "x": 1500,
+        "y": 0
+      },
+      "data": {
+        "label": "COMPLETE"
+      }
+    },
+    {
+      "id": "end-abort",
+      "type": "end",
+      "name": "ABORT",
+      "position": {
+        "x": 1500,
+        "y": 175
+      },
+      "data": {
+        "label": "ABORT"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "c1",
+      "from": "start",
+      "to": "plan",
+      "fromPort": "output",
+      "toPort": "input"
+    },
+    {
+      "id": "c2",
+      "from": "plan",
+      "to": "write_tests",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "Requirements are clear and implementable"
+    },
+    {
+      "id": "c3",
+      "from": "plan",
+      "to": "end-complete",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "User is asking a question (not an implementation task)"
+    },
+    {
+      "id": "c4",
+      "from": "plan",
+      "to": "end-abort",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "Requirements unclear, insufficient info"
+    },
+    {
+      "id": "c5",
+      "from": "write_tests",
+      "to": "draft",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "Tests written successfully"
+    },
+    {
+      "id": "c6",
+      "from": "write_tests",
+      "to": "draft",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "Cannot proceed because the test target is not implemented yet, so skip test writing"
+    },
+    {
+      "id": "c7",
+      "from": "write_tests",
+      "to": "end-abort",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "Cannot proceed with test writing"
+    },
+    {
+      "id": "c8",
+      "from": "draft",
+      "to": "peer-review",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "COMPLETE"
+    },
+    {
+      "id": "c9",
+      "from": "draft",
+      "to": "plan",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "need_replan"
+    },
+    {
+      "id": "c10",
+      "from": "draft",
+      "to": "end-abort",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "ABORT"
+    },
+    {
+      "id": "c11",
+      "from": "peer-review",
+      "to": "end-complete",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "COMPLETE"
+    },
+    {
+      "id": "c12",
+      "from": "peer-review",
+      "to": "plan",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "need_replan"
+    },
+    {
+      "id": "c13",
+      "from": "peer-review",
+      "to": "end-abort",
+      "fromPort": "output",
+      "toPort": "input",
+      "condition": "ABORT"
+    }
+  ],
+  "createdAt": "1970-01-01T00:00:00.000Z",
+  "updatedAt": "1970-01-01T00:00:00.000Z"
+}

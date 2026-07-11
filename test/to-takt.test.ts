@@ -2,9 +2,9 @@
  * ccwfToTakt / applyTaktWorkflow（cc-wf-studio workflow.json → Takt workflow YAML）のテスト。
  *
  * 受け入れ条件（タスク指示より）:
- * - fixtures/takt/*.yaml 全 8 件: taktToCcwf → ccwfToTakt の結果が
+ * - fixtures/takt/*.yaml 全 7 件: taktToCcwf → ccwfToTakt の結果が
  *   parseTaktWorkflow(元).workflow と deep-equal（フィールド欠落ゼロ）
- * - 全 8 件: patch 方式（applyTaktWorkflow(元doc, 再構成結果)）の toString() が
+ * - 全 7 件: patch 方式（applyTaktWorkflow(元doc, 再構成結果)）の toString() が
  *   元ファイルとバイト同一（コメント・キー順保持）
  * - start ノード欠落 / start に x-takt 無しで throw
  * - x-takt 無し step ノードが skippedNodes に載り、workflow から除外される
@@ -24,9 +24,9 @@ import { applyTaktWorkflow, ccwfToTakt } from '../src/to-takt.js';
 import { taktToCcwf } from '../src/to-ccwf.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const FIXTURES_DIR = join(__dirname, '../fixtures/takt');
+const FIXTURES_DIR = join(__dirname, '../fixtures/takt/en');
 
-/** fixtures/takt 全 8 件（実データ 7 件 + コメント保持テスト用 1 件）。 */
+/** fixtures/takt 全 7 件（実データ 7 件 + コメント保持テスト用 1 件）。 */
 const ALL_FIXTURES = [
   'commented.yaml',
   'compound-eye.yaml',
@@ -34,7 +34,6 @@ const ALL_FIXTURES = [
   'default-mini.yaml',
   'default-peer-review.yaml',
   'default.yaml',
-  'peer-review-with-fc.yaml',
   'peer-review.yaml',
 ];
 

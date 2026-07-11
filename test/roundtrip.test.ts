@@ -15,7 +15,7 @@ import { taktToCcwf } from '../src/to-ccwf.js';
 import { applyTaktWorkflow, ccwfToTakt } from '../src/to-takt.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const FIXTURES_DIR = join(__dirname, '../fixtures/takt');
+const FIXTURES_DIR = join(__dirname, '../fixtures/takt/en');
 
 const ALL_FIXTURES = [
   'commented.yaml',
@@ -24,12 +24,11 @@ const ALL_FIXTURES = [
   'default-mini.yaml',
   'default-peer-review.yaml',
   'default.yaml',
-  'peer-review-with-fc.yaml',
   'peer-review.yaml',
 ];
 
 describe('takt → ccwf', () => {
-  it('converts fixtures/takt/*.yaml (all 8) to workflow.json without throwing', async () => {
+  it('converts fixtures/takt/*.yaml (all 7) to workflow.json without throwing', async () => {
     for (const file of ALL_FIXTURES) {
       const { workflow } = await loadTaktWorkflow(join(FIXTURES_DIR, file));
       expect(() => taktToCcwf(workflow)).not.toThrow();

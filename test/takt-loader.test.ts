@@ -16,7 +16,7 @@ import { parseDocument } from 'yaml';
 import { loadTaktWorkflow, parseTaktWorkflow, stringifyTaktWorkflow } from '../src/takt-loader.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const FIXTURES_DIR = join(__dirname, '../fixtures/takt');
+const FIXTURES_DIR = join(__dirname, '../fixtures/takt/en');
 
 /** 実データのコピー（編集禁止）。 */
 const ORIGINAL_FIXTURES = [
@@ -25,7 +25,6 @@ const ORIGINAL_FIXTURES = [
   'default-mini.yaml',
   'default-peer-review.yaml',
   'default.yaml',
-  'peer-review-with-fc.yaml',
   'peer-review.yaml',
 ];
 

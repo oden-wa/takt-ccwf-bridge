@@ -1,8 +1,25 @@
 {
   "name": "takt-ccwf-bridge",
   "version": "0.1.0",
-  "private": true,
-  "description": "Bidirectional converter between Takt workflow YAML and cc-wf-studio workflow.json (Phase 1: use unmodified cc-wf-studio as a visual viewer/editor for Takt workflows)",
+  "description": "Bidirectional converter between Takt workflow YAML and cc-wf-studio workflow.json — use unmodified cc-wf-studio as a visual viewer/editor for Takt workflows",
+  "license": "MIT",
+  "author": "Wataru Oota",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oden-wa/takt-ccwf-bridge.git"
+  },
+  "homepage": "https://github.com/oden-wa/takt-ccwf-bridge#readme",
+  "bugs": {
+    "url": "https://github.com/oden-wa/takt-ccwf-bridge/issues"
+  },
+  "keywords": [
+    "takt",
+    "cc-wf-studio",
+    "workflow",
+    "converter",
+    "yaml",
+    "claude-code"
+  ],
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -10,12 +27,16 @@
   "bin": {
     "takt-ccwf": "./dist/cli.js"
   },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "cli": "tsx src/cli.ts"
+    "cli": "tsx src/cli.ts",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "@cc-wf-studio/core": "^0.3.0",
